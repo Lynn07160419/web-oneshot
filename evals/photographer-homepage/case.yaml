@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: photographer-homepage
+expected_outcome: |
+  一个不需要服务端和数据库的静态主页，有作品集、介绍、三个准确的套餐价格和微信号（能一键复制），风格贴合“安静、胶片感”而不是模板样子，手机上好用，占位图能按说明自己替换，没有引用国外 CDN。
