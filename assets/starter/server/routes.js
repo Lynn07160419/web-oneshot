@@ -36,7 +36,7 @@ route('POST', '/api/notes', async (req, res) => {
  */
 export function pageMeta(pathname) {
   const site = config.siteName;
-  if (pathname === '/') return { title: site, desc: '一句话说清这个网站是做什么的。', index: true };
+  if (pathname === '/') return { title: `${site}｜便签墙`, desc: `在${site}的便签墙写下便签，看看大家刚留下的话。`, index: true };
   if (pathname === '/about') return { title: `关于｜${site}`, desc: `关于${site}。`, index: true };
-  return { title: site, desc: '', index: false };
+  return null;
 }

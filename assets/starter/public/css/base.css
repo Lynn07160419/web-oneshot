@@ -78,7 +78,7 @@ a { color: inherit; }
   padding: var(--safe-t) 20px 0;
   background: var(--bg);
 }
-.brand { font-weight: 600; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font-weight: 600; text-decoration: none; }
 .outlet { min-height: calc(100vh - 56px); min-height: calc(100dvh - 56px); }
 .page { max-width: 560px; margin: 0 auto; padding: 24px 20px calc(48px + var(--safe-b)); display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
 .page h1 { font: 600 26px/1.4 var(--font-content); }
@@ -131,6 +131,8 @@ a { color: inherit; }
 .link-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 44px;
   min-height: 44px;
   padding: 0 4px;
   color: var(--on-bg-soft);

@@ -51,6 +51,10 @@ test('页面输出时已经填好标题和简介', async () => {
   const home = await call('GET', '/');
   assert.equal(home.status, 200);
   assert.match(home.data, /<title>[^{<]+<\/title>/);
+  // 生成具体网站时，还应核对分享摘要是否写清主体和用途。
+  const description = home.data.match(/<meta name="description" content="([^"]+)"/)?.[1];
+  assert.ok(description?.trim());
+  assert.equal(home.data.match(/<meta property="og:description" content="([^"]+)"/)?.[1], description);
   assert.ok(!home.data.includes('{{'), '模板里的占位符都应该被替换掉');
   assert.match(home.headers.get('content-security-policy'), /default-src 'self'/);
 });

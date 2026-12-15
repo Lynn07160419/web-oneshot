@@ -113,10 +113,28 @@ server.keepAliveTimeout = 65 * 1000;
 
 // 测试时由测试自己决定监听哪个端口
 if (process.env.NODE_ENV !== 'test') {
-  server.listen(config.port, config.host, () => {
-    console.log(`${config.siteName} 已启动：http://localhost:${config.port}`);
+  function failed(err) {
+    if (err.code !== 'EADDRINUSE') throw err;
+    if (config.autoPort && config.port !== 0) {
+      console.warn(`默认端口 ${config.port} 已占用，正在另选本机端口。`);
+      config.port = 0;
+      server.once('error', failed);
+      server.listen(0, config.host);
+      return;
+    }
+    console.error(`端口 ${config.port} 已占用，请检查服务或指定其他端口，例如 PORT=3100 npm start。`);
+    process.exitCode = 1;
+  }
+  server.once('error', failed);
+  server.once('listening', () => {
+    server.off('error', failed);
+    config.port = server.address().port;
+    const host = ['0.0.0.0', '::'].includes(config.host) ? 'localhost' : config.host;
+    const address = host.includes(':') ? `[${host}]` : host;
+    console.log(`${config.siteName} 已启动：http://${address}:${config.port}`);
     console.log(`数据目录：${config.dataDir}`);
   });
+  server.listen(config.port, config.host);
   for (const sig of ['SIGINT', 'SIGTERM']) {
     process.on(sig, () => {
       server.close(() => process.exit(0));

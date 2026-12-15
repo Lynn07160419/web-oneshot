@@ -48,7 +48,7 @@ async function homeView() {
     const sheet = openSheet({ title: '写一张便签', content: form });
   }
 
-  document.title = state.site.name;
+  document.title = `${state.site.name}｜便签墙`;
   return h('section', { class: 'page' },
     h('h1', null, '便签墙'),
     h('button', { class: 'btn btn-primary', type: 'button', onclick: write }, '写一张'),

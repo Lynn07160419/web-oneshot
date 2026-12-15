@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 冒烟检查：把项目按“别人刚 clone 下来”的样子复制一份，起服务，逐个请求页面和静态文件。
+// 冒烟检查：用项目当前文件的临时副本和空数据目录起服务，逐个请求页面和静态文件。
 // 能查出：漏提交的文件、只在本机数据目录下才成立的假设、静态文件类型不对
 // （比如服务器不认识 .mjs，浏览器就拒绝执行）、入口页面里没替换掉的模板占位符。
 //
@@ -58,6 +58,8 @@ if (git.status === 0 && git.stdout) {
   walk(root);
 }
 for (const f of files) {
+  if (f.split('/').some(part => ['data', '.git', 'node_modules', '.env'].includes(part) ||
+      (part.startsWith('.env.') && part !== '.env.example'))) continue;
   const from = path.join(root, f);
   if (!fs.existsSync(from) || !fs.statSync(from).isFile()) continue;
   const to = path.join(copyDir, f);
@@ -92,7 +94,8 @@ const cleanup = () => {
 let up = false;
 for (let i = 0; i < 50 && !exited; i++) {
   try {
-    await fetch(base + '/', { signal: AbortSignal.timeout(1000) });
+    const probe = await fetch(base + '/', { signal: AbortSignal.timeout(1000), redirect: 'manual' });
+    await probe.body?.cancel();
     up = true;
     break;
   } catch {
@@ -111,12 +114,14 @@ let count = 0;
 async function check(p, { expectType } = {}) {
   count++;
   try {
-    const res = await fetch(base + p, { signal: AbortSignal.timeout(10000) });
+    const res = await fetch(base + p, { signal: AbortSignal.timeout(10000), redirect: 'manual' });
     const type = res.headers.get('content-type') || '';
     const body = await res.arrayBuffer();
     if (res.status !== 200) problems.push(`${p}  状态码 ${res.status}`);
     else if (expectType && !type.includes(expectType)) problems.push(`${p}  类型是 ${type || '空'}，应该包含 ${expectType}`);
-    else if (type.includes('text/html') && Buffer.from(body).includes('{{')) problems.push(`${p}  页面里还有没替换掉的 {{占位符}}`);
+    else if (type.includes('text/html') && /\{\{\s*[\w.-]+\s*\}\}/u.test(Buffer.from(body).toString('utf8'))) {
+      problems.push(`${p}  页面里还有没替换掉的 {{占位符}}`);
+    }
   } catch (e) {
     problems.push(`${p}  请求失败：${e.message}`);
   }
@@ -139,7 +144,8 @@ if (fs.existsSync(pub)) {
   const perExt = new Map();
   for (const f of staticFiles) {
     const ext = path.extname(f).toLowerCase();
-    if (f === '/index.html' || !EXPECT_TYPE[ext]) continue;
+    // HTML 可能只供服务端渲染（admin.html 对外路径常是 /admin），用 --paths 指定真实页面。
+    if (ext === '.html' || !EXPECT_TYPE[ext]) continue;
     const n = perExt.get(ext) || 0;
     const limit = ext === '.js' || ext === '.mjs' || ext === '.css' ? Infinity : 3;
     if (n >= limit) continue;

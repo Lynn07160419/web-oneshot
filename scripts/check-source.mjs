@@ -42,6 +42,7 @@ function* walk(dir) {
 }
 
 const problems = [];
+let cleanupChars = 0;
 let checked = 0;
 let syntaxChecked = 0;
 
@@ -61,6 +62,12 @@ for (const file of walk(root)) {
       if (cp === 0xfeff && i === 0 && j === 0 && !JS_EXT.has(ext) && ext !== '.json') continue;
       // emoji 里的零宽连字是正常的
       if (cp === 0x200d && /\p{Extended_Pictographic}/u.test(line.slice(Math.max(0, j - 2), j + 3))) continue;
+      // 清理函数常用 .replace(/[...]/g, '') 剔除这些字符。仍提示，但不把显式删除当成界面文案出错。
+      if (JS_EXT.has(ext) && /\.replace(?:All)?\(\s*\/\[(?:\\.|[^\]\\])*$/.test(line.slice(0, j)) &&
+          /^(?:\\.|[^\]\\])*\]\/[gimu]*\s*,\s*(['"])\1\s*\)/.test(line.slice(j))) {
+        cleanupChars++;
+        continue;
+      }
       problems.push(`${rel}:${i + 1}:${j + 1}  不可见字符 U+${cp.toString(16).toUpperCase().padStart(4, '0')}（${INVISIBLE.get(cp)}）`);
     }
   });
@@ -76,6 +83,7 @@ for (const file of walk(root)) {
 }
 
 console.log(`检查了 ${checked} 个文本文件，其中 ${syntaxChecked} 个 JS 文件做了语法检查。`);
+if (cleanupChars) console.log('提示：正则清理表达式中有 ' + cleanupChars + ' 个不可见字符，建议用 Unicode 转义写清楚。');
 if (problems.length) {
   console.log(`发现 ${problems.length} 处问题：`);
   for (const p of problems) console.log('  ' + p);
