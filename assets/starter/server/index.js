@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import { config } from './config.js';
 import { match, sendJson, serveStatic, compressed } from './http.js';
@@ -111,6 +112,18 @@ export const server = http.createServer((req, res) => {
 server.headersTimeout = 60 * 1000;
 server.keepAliveTimeout = 65 * 1000;
 
+function answers(port) {
+  const hosts = config.host === '127.0.0.1' || config.host === 'localhost' || ['0.0.0.0', '::'].includes(config.host)
+    ? ['127.0.0.1', '::1'] : [config.host];
+  return Promise.all(hosts.map(host => new Promise(resolve => {
+    const socket = net.connect({ port, host });
+    const done = ok => { socket.destroy(); resolve(ok); };
+    socket.setTimeout(500, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
+  }))).then(r => r.some(Boolean));
+}
+
 // 测试时由测试自己决定监听哪个端口
 if (process.env.NODE_ENV !== 'test') {
   function failed(err) {
@@ -134,7 +147,10 @@ if (process.env.NODE_ENV !== 'test') {
     console.log(`${config.siteName} 已启动：http://${address}:${config.port}`);
     console.log(`数据目录：${config.dataDir}`);
   });
-  server.listen(config.port, config.host);
+  // macOS 等系统允许别的程序占着 0.0.0.0:端口 时再绑 127.0.0.1:同一端口，listen 不报错，
+  // 新服务会悄悄挡在原服务前面。所以先连一下，有程序应答就按已占用处理。
+  if (config.port !== 0 && await answers(config.port)) failed({ code: 'EADDRINUSE' });
+  else server.listen(config.port, config.host);
   for (const sig of ['SIGINT', 'SIGTERM']) {
     process.on(sig, () => {
       server.close(() => process.exit(0));

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -60,6 +61,26 @@ test('两个本机预览各有真实地址，固定端口冲突不改地址', as
       return exited;
     }));
   }
+});
+
+test('别的程序监听所有地址时，不在同一端口上挡住它', async t => {
+  const dir = temporary(t);
+  // 模拟常见的开发服务器：监听 0.0.0.0。macOS 上之后再绑 127.0.0.1 的同一端口不会报错。
+  const other = http.createServer((req, res) => res.end('other'));
+  other.listen(0, '0.0.0.0');
+  await once(other, 'listening');
+  t.after(() => other.close());
+  const port = String(other.address().port);
+  const env = { HOST: '127.0.0.1', NODE_ENV: 'development', DATA_DIR: path.join(dir, 'data'), PORT: port };
+  const proc = spawn(process.execPath, ['server/index.js'], { cwd: starter, env });
+  t.after(() => { if (proc.exitCode === null) proc.kill('SIGTERM'); });
+  let log = '';
+  proc.stdout.on('data', c => { log += c; });
+  proc.stderr.on('data', c => { log += c; });
+  const [code] = await Promise.race([once(proc, 'exit'), new Promise(r => setTimeout(() => r(['仍在运行']), 4000))]);
+  assert.equal(code, 1, log);
+  assert.match(log, /已占用/);
+  assert.equal(await (await fetch(`http://127.0.0.1:${port}/`)).text(), 'other');
 });
 
 test('清理正则只提示，普通字符串里的零宽空格仍然失败', t => {
